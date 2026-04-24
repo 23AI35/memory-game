@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MEMO·GRID — Memory Puzzle</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050510;
+    --surface: #0a0a1f;
+    --card-back: #0d0d2b;
+    --card-border: #1a1a4e;
+    --neon-cyan: #00f5ff;
+    --neon-pink: #ff0090;
+    --neon-yellow: #ffe600;
+    --neon-green: #00ff88;
+    --neon-orange: #ff6b00;
+    --neon-purple: #bf00ff;
+    --text: #c8d8ff;
+    --dim: #3a4a6a;
+    --glow-cyan: 0 0 8px #00f5ff, 0 0 20px #00f5ff55;
+    --glow-pink: 0 0 8px #ff0090, 0 0 20px #ff009055;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 24px 16px 40px;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 3px,
+      rgba(0,0,0,0.12) 3px,
+      rgba(0,0,0,0.12) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  /* Grid noise */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(ellipse 80% 60% at 50% 0%, #0e0e3a 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 28px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    letter-spacing: 0.12em;
+    color: var(--neon-cyan);
+    text-shadow: var(--glow-cyan);
+    line-height: 1;
+  }
+
+  .logo span {
+    color: var(--neon-pink);
+    text-shadow: var(--glow-pink);
+  }
+
+  .tagline {
+    font-size: 0.72rem;
+    letter-spacing: 0.3em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+
+  /* HUD */
+  .hud {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+    position: relative;
+    z-index: 1;
+  }
+
+  .hud-box {
+    background: var(--surface);
+    border: 1px solid var(--card-border);
+    border-radius: 4px;
+    padding: 10px 20px;
+    text-align: center;
+    min-width: 100px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hud-box::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--neon-cyan);
+    box-shadow: var(--glow-cyan);
+  }
+
+  .hud-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .hud-value {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--neon-cyan);
+    text-shadow: var(--glow-cyan);
+  }
+
+  #timer-box .hud-value { color: var(--neon-yellow); text-shadow: 0 0 8px var(--neon-yellow); }
+  #matches-box .hud-value { color: var(--neon-green); text-shadow: 0 0 8px var(--neon-green); }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    justify-content: center;
+    position: relative;
+    z-index: 1;
+  }
+
+  .btn {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 8px 18px;
+    border: 1px solid var(--neon-cyan);
+    background: transparent;
+    color: var(--neon-cyan);
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s;
+    text-shadow: var(--glow-cyan);
+    box-shadow: 0 0 8px #00f5ff22;
+  }
+
+  .btn:hover {
+    background: var(--neon-cyan);
+    color: var(--bg);
+    text-shadow: none;
+    box-shadow: 0 0 20px #00f5ff88;
+  }
+
+  .btn.active {
+    background: var(--neon-cyan);
+    color: var(--bg);
+    text-shadow: none;
+  }
+
+  .btn-pink {
+    border-color: var(--neon-pink);
+    color: var(--neon-pink);
+    text-shadow: var(--glow-pink);
+    box-shadow: 0 0 8px #ff009022;
+  }
+  .btn-pink:hover {
+    background: var(--neon-pink);
+    color: var(--bg);
+    box-shadow: 0 0 20px #ff009088;
+  }
+
+  /* Grid */
+  .grid-wrap {
+    position: relative;
+    z-index: 1;
+  }
+
+  #board {
+    display: grid;
+    gap: 10px;
+    justify-content: center;
+  }
+
+  /* Card */
+  .card {
+    width: 80px;
+    height: 80px;
+    perspective: 600px;
+    cursor: pointer;
+  }
+
+  @media (min-width: 500px) { .card { width: 90px; height: 90px; } }
+  @media (min-width: 700px) { .card { width: 100px; height: 100px; } }
+
+  .card-inner {
+    width: 100%; height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .card.flipped .card-inner { transform: rotateY(180deg); }
+  .card.matched .card-inner { transform: rotateY(180deg); }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.2rem;
+    border: 1px solid var(--card-border);
+  }
+
+  .card-back {
+    background: var(--card-back);
+    background-image:
+      linear-gradient(135deg, #0a0a2a 25%, transparent 25%),
+      linear-gradient(225deg, #0a0a2a 25%, transparent 25%),
+      linear-gradient(45deg, #0a0a2a 25%, transparent 25%),
+      linear-gradient(315deg, #0a0a2a 25%, #0d0d2b 25%);
+    background-size: 20px 20px;
+  }
+
+  .card-back::after {
+    content: '?';
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 900;
+    color: #1a2060;
+  }
+
+  .card-front {
+    background: var(--surface);
+    transform: rotateY(180deg);
+    border-color: transparent;
+  }
+
+  .card.matched .card-front {
+    border-color: var(--neon-green);
+    box-shadow: 0 0 12px #00ff8844, inset 0 0 20px #00ff8811;
+    animation: matchPulse 0.5s ease;
+  }
+
+  .card:not(.matched):not(.flipped) .card-back:hover,
+  .card:not(.matched):not(.flipped):hover .card-back {
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 8px #00f5ff44;
+  }
+
+  .card.flipped:not(.matched) .card-front {
+    border-color: var(--neon-pink);
+    box-shadow: 0 0 10px #ff009044;
+  }
+
+  @keyframes matchPulse {
+    0% { transform: rotateY(180deg) scale(1); }
+    50% { transform: rotateY(180deg) scale(1.08); }
+    100% { transform: rotateY(180deg) scale(1); }
+  }
+
+  @keyframes wrongShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+
+  .card.wrong .card-inner {
+    animation: wrongShake 0.4s ease;
+    border-color: var(--neon-orange);
+  }
+
+  /* Win overlay */
+  #win-screen {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 5, 16, 0.92);
+    z-index: 100;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 16px;
+  }
+
+  #win-screen.show { display: flex; }
+
+  .win-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(2.5rem, 8vw, 5rem);
+    font-weight: 900;
+    color: var(--neon-green);
+    text-shadow: 0 0 20px var(--neon-green), 0 0 60px #00ff8866;
+    animation: glitch 2s infinite;
+  }
+
+  @keyframes glitch {
+    0%, 90%, 100% { text-shadow: 0 0 20px var(--neon-green), 0 0 60px #00ff8866; }
+    92% { text-shadow: 3px 0 var(--neon-pink), -3px 0 var(--neon-cyan), 0 0 20px var(--neon-green); }
+    94% { text-shadow: -3px 0 var(--neon-pink), 3px 0 var(--neon-cyan), 0 0 20px var(--neon-green); }
+    96% { text-shadow: 0 0 20px var(--neon-green), 0 0 60px #00ff8866; }
+  }
+
+  .win-stats {
+    font-size: 1rem;
+    letter-spacing: 0.1em;
+    color: var(--text);
+    line-height: 2;
+  }
+
+  .win-stat-value {
+    color: var(--neon-cyan);
+    text-shadow: var(--glow-cyan);
+    font-family: 'Orbitron', sans-serif;
+  }
+
+  /* Particles */
+  .particle {
+    position: fixed;
+    width: 4px; height: 4px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 99;
+    animation: particleFly 1s ease-out forwards;
+  }
+
+  @keyframes particleFly {
+    0% { opacity: 1; transform: translate(0, 0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0); }
+  }
+
+  /* Difficulty label */
+  .diff-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--dim);
+    text-align: center;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    position: relative;
+    z-index: 1;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">MEMO<span>·</span>GRID</div>
+  <div class="tagline">Neural Pattern Recognition System</div>
+</header>
+
+<div class="hud">
+  <div class="hud-box" id="moves-box">
+    <div class="hud-label">Moves</div>
+    <div class="hud-value" id="moves">0</div>
+  </div>
+  <div class="hud-box" id="timer-box">
+    <div class="hud-label">Time</div>
+    <div class="hud-value" id="timer">0:00</div>
+  </div>
+  <div class="hud-box" id="matches-box">
+    <div class="hud-label">Matched</div>
+    <div class="hud-value" id="matches">0</div>
+  </div>
+  <div class="hud-box">
+    <div class="hud-label">Best</div>
+    <div class="hud-value" id="best">--</div>
+  </div>
+</div>
+
+<div class="diff-label">// SELECT DIFFICULTY</div>
+<div class="controls">
+  <button class="btn active" id="btn-easy" onclick="setDifficulty('easy')">Easy 4×3</button>
+  <button class="btn" id="btn-medium" onclick="setDifficulty('medium')">Med 4×4</button>
+  <button class="btn" id="btn-hard" onclick="setDifficulty('hard')">Hard 6×5</button>
+  <button class="btn btn-pink" onclick="startGame()">▶ NEW GAME</button>
+</div>
+
+<div class="grid-wrap">
+  <div id="board"></div>
+</div>
+
+<div id="win-screen">
+  <div class="win-title">MATCH COMPLETE</div>
+  <div class="win-stats">
+    TIME: <span class="win-stat-value" id="ws-time">—</span><br>
+    MOVES: <span class="win-stat-value" id="ws-moves">—</span><br>
+    ACCURACY: <span class="win-stat-value" id="ws-acc">—</span>%
+  </div>
+  <button class="btn btn-pink" style="margin-top:8px" onclick="startGame()">▶ PLAY AGAIN</button>
+</div>
+
+<script>
+const EMOJIS = ['🔮','🦋','🌊','🔥','⚡','🎯','💎','🌙','🎲','🦊','🐉','🌸','🍄','🎭','🦚','🌀','🎸','🤖'];
+
+const DIFFICULTIES = {
+  easy:   { cols: 4, rows: 3 },
+  medium: { cols: 4, rows: 4 },
+  hard:   { cols: 6, rows: 5 },
+};
+
+let difficulty = 'easy';
+let cards = [];
+let flipped = [];
+let matched = 0;
+let moves = 0;
+let locked = false;
+let timerInterval = null;
+let seconds = 0;
+let totalPairs = 0;
+let bestTimes = { easy: null, medium: null, hard: null };
+
+function setDifficulty(d) {
+  difficulty = d;
+  ['easy','medium','hard'].forEach(k => {
+    document.getElementById('btn-' + k).classList.toggle('active', k === d);
+  });
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function startGame() {
+  clearInterval(timerInterval);
+  seconds = 0; moves = 0; matched = 0; flipped = []; locked = false;
+  document.getElementById('win-screen').classList.remove('show');
+  updateHUD();
+
+  const { cols, rows } = DIFFICULTIES[difficulty];
+  const numPairs = (cols * rows) / 2;
+  totalPairs = numPairs;
+
+  const pool = shuffle([...EMOJIS]).slice(0, numPairs);
+  cards = shuffle([...pool, ...pool]);
+
+  const board = document.getElementById('board');
+  board.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  board.innerHTML = '';
+
+  cards.forEach((emoji, i) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.index = i;
+    card.dataset.emoji = emoji;
+    card.innerHTML = `
+      <div class="card-inner">
+        <div class="card-face card-back"></div>
+        <div class="card-face card-front">${emoji}</div>
+      </div>`;
+    card.addEventListener('click', () => flipCard(card));
+    board.appendChild(card);
+  });
+
+  // Brief preview for easy/medium
+  if (difficulty === 'easy') {
+    previewCards(800);
+  }
+
+  updateBest();
+  startTimer();
+}
+
+function previewCards(ms) {
+  locked = true;
+  document.querySelectorAll('.card').forEach(c => c.classList.add('flipped'));
+  setTimeout(() => {
+    document.querySelectorAll('.card:not(.matched)').forEach(c => c.classList.remove('flipped'));
+    locked = false;
+  }, ms);
+}
+
+function startTimer() {
+  seconds = 0;
+  updateTimer();
+  timerInterval = setInterval(() => {
+    seconds++;
+    updateTimer();
+  }, 1000);
+}
+
+function updateTimer() {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  document.getElementById('timer').textContent = `${m}:${s.toString().padStart(2,'0')}`;
+}
+
+function updateHUD() {
+  document.getElementById('moves').textContent = moves;
+  document.getElementById('matches').textContent = matched;
+}
+
+function updateBest() {
+  const b = bestTimes[difficulty];
+  const m = b ? Math.floor(b / 60) : null;
+  const s = b ? b % 60 : null;
+  document.getElementById('best').textContent = b !== null ? `${m}:${s.toString().padStart(2,'0')}` : '--';
+}
+
+function flipCard(card) {
+  if (locked) return;
+  if (card.classList.contains('flipped') || card.classList.contains('matched')) return;
+  if (flipped.length >= 2) return;
+
+  card.classList.add('flipped');
+  flipped.push(card);
+
+  if (flipped.length === 2) {
+    moves++;
+    updateHUD();
+    locked = true;
+    checkMatch();
+  }
+}
+
+function checkMatch() {
+  const [a, b] = flipped;
+  const isMatch = a.dataset.emoji === b.dataset.emoji;
+
+  if (isMatch) {
+    matched++;
+    updateHUD();
+    setTimeout(() => {
+      a.classList.add('matched');
+      b.classList.add('matched');
+      spawnParticles(a);
+      spawnParticles(b);
+      flipped = [];
+      locked = false;
+      if (matched === totalPairs) winGame();
+    }, 400);
+  } else {
+    a.classList.add('wrong');
+    b.classList.add('wrong');
+    setTimeout(() => {
+      a.classList.remove('flipped', 'wrong');
+      b.classList.remove('flipped', 'wrong');
+      flipped = [];
+      locked = false;
+    }, 700);
+  }
+}
+
+function winGame() {
+  clearInterval(timerInterval);
+  if (bestTimes[difficulty] === null || seconds < bestTimes[difficulty]) {
+    bestTimes[difficulty] = seconds;
+  }
+  updateBest();
+
+  const accuracy = Math.round((totalPairs / moves) * 100);
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  document.getElementById('ws-time').textContent = `${m}:${s.toString().padStart(2,'0')}`;
+  document.getElementById('ws-moves').textContent = moves;
+  document.getElementById('ws-acc').textContent = Math.min(100, accuracy);
+
+  setTimeout(() => {
+    document.getElementById('win-screen').classList.add('show');
+    for (let i = 0; i < 30; i++) spawnRandomParticle();
+  }, 500);
+}
+
+function spawnParticles(card) {
+  const rect = card.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const colors = ['#00f5ff','#ff0090','#ffe600','#00ff88','#bf00ff'];
+  for (let i = 0; i < 8; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 40 + Math.random() * 60;
+    p.style.cssText = `
+      left:${cx}px; top:${cy}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      --dx:${Math.cos(angle)*dist}px;
+      --dy:${Math.sin(angle)*dist}px;
+      box-shadow: 0 0 6px currentColor;
+    `;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1000);
+  }
+}
+
+function spawnRandomParticle() {
+  const colors = ['#00f5ff','#ff0090','#ffe600','#00ff88','#bf00ff'];
+  const p = document.createElement('div');
+  p.className = 'particle';
+  const x = Math.random() * window.innerWidth;
+  const y = Math.random() * window.innerHeight;
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 80 + Math.random() * 120;
+  p.style.cssText = `
+    left:${x}px; top:${y}px;
+    width:6px; height:6px;
+    background:${colors[Math.floor(Math.random()*colors.length)]};
+    --dx:${Math.cos(angle)*dist}px;
+    --dy:${Math.sin(angle)*dist}px;
+    animation-duration: ${0.8 + Math.random()*0.8}s;
+    animation-delay: ${Math.random()*0.5}s;
+    box-shadow: 0 0 8px currentColor;
+  `;
+  document.body.appendChild(p);
+  setTimeout(() => p.remove(), 1600);
+}
+
+// Auto-start
+startGame();
+</script>
+</body>
+</html>
